@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Друзья{% endblock %}
+
+{% block content %}
+<div class="container friends-page">
+  <h1>👥 Друзья</h1>
+
+  <div class="friends-layout">
+    <div class="friends-main">
+      <!-- Search -->
+      <div class="search-friends-block">
+        <form method="GET" class="search-form">
+          <input type="text" name="q" value="{{ search_query }}" placeholder="Найти пользователя..." class="form-input">
+          <button type="submit" class="btn btn-primary">Найти</button>
+        </form>
+
+        {% if search_results %}
+        <div class="search-results">
+          {% for su in search_results %}
+          <div class="user-row">
+            <img src="{{ su.get_avatar_url }}" alt="" class="avatar-sm">
+            <a href="/accounts/profile/{{ su.pk }}/">{{ su.username }}</a>
+            <button class="btn btn-sm btn-primary" onclick="sendRequest({{ su.pk }}, this)">
+              + Добавить
+            </button>
+          </div>
+          {% endfor %}
+        </div>
+        {% elif search_query %}
+        <p class="text-muted">Пользователи не найдены</p>
+        {% endif %}
+      </div>
+
+      <!-- Friend list -->
+      <div class="friends-section">
+        <h2>Мои друзья ({{ friend_list|length }})</h2>
+        {% if friend_list %}
+        <div class="friends-grid">
+          {% for f in friend_list %}
+          <a href="/accounts/profile/{{ f.pk }}/" class="friend-card">
+            <div style="position: relative;">
+              <img src="{{ f.get_avatar_url }}" alt="" class="friend-avatar">
+              {% if f.is_online %}
+              <span class="status-indicator online" style="position: absolute; bottom: 2px; right: 2px; width: 10px; height: 10px; border: 2px solid var(--bg3);" title="В сети"></span>
+              {% endif %}
+            </div>
+            <span class="friend-name">{{ f.username }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted">У вас пока нет друзей. Найдите их выше!</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="friends-sidebar">
+      <!-- Incoming requests -->
+      {% if pending_in %}
+      <div class="requests-block">
+        <h2>Заявки в друзья ({{ pending_in|length }})</h2>
+        {% for req in pending_in %}
+        <div class="request-row" id="req-{{ req.pk }}">
+          <a href="/accounts/profile/{{ req.from_user.pk }}/">
+            <img src="{{ req.from_user.get_avatar_url }}" alt="" class="avatar-sm">
+            <span>{{ req.from_user.username }}</span>
+          </a>
+          <div class="request-btns">
+            <button class="btn btn-sm btn-success" onclick="respondRequest({{ req.pk }}, 'accept')">✓</button>
+            <button class="btn btn-sm btn-danger" onclick="respondRequest({{ req.pk }}, 'reject')">✕</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Outgoing requests -->
+      {% if pending_out %}
+      <div class="requests-block">
+        <h2>Исходящие заявки</h2>
+        {% for req in pending_out %}
+        <div class="request-row">
+          <a href="/accounts/profile/{{ req.to_user.pk }}/">
+            <img src="{{ req.to_user.get_avatar_url }}" alt="" class="avatar-sm">
+            <span>{{ req.to_user.username }}</span>
+          </a>
+          <span class="text-muted">⏳ Ожидает</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function sendRequest(userId, btn) {
+  fetch(`/social/friends/request/${userId}/`, {
+    method: 'POST', headers: {'X-CSRFToken': getCsrf()}
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.ok) { btn.textContent = '✓ Отправлено'; btn.disabled = true; }
+    else { showNotification(d.error || 'Ошибка', 'error'); }
+  });
+}
+
+function respondRequest(reqId, action) {
+  const body = new URLSearchParams({action});
+  fetch(`/social/friends/respond/${reqId}/`, {
+    method: 'POST', body, headers: {'X-CSRFToken': getCsrf()}
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.ok) {
+      document.getElementById(`req-${reqId}`)?.remove();
+      if (action === 'accept') location.reload();
+    }
+  });
+}
+</script>
+{% endblock %}

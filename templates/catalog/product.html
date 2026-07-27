@@ -1,0 +1,713 @@
+{% extends "base.html" %}
+{% load catalog_tags %}
+{% block title %}{{ game.name }}{% endblock %}
+
+{% block content %}
+<div class="product-backdrop" style="background-image: url('{{ game.header_image }}')"></div>
+<div class="container product-page">
+  <div class="breadcrumb">
+    <a href="/catalog/">Каталог</a> / {{ game.name }}
+  </div>
+
+  <div class="product-hero">
+    <div class="product-hero-left">
+      {% if game.header_image %}
+      <img src="{{ game.header_image }}" alt="{{ game.name }}" class="product-hero-img">
+      {% endif %}
+      
+      {% if game.genres.all %}
+      <div class="product-hero-genres">
+        {% for genre in game.genres.all %}
+        <span class="tag">{{ genre.name }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="product-hero-info">
+      <h1 class="product-title">{{ game.name }}</h1>
+      
+      <div class="product-info-badges">
+        {% if game.product_type %}
+          <span class="type-badge">{{ game.get_product_type_display }}</span>
+        {% endif %}
+        {% if game.platform %}
+          <span class="platform-badge">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+            {{ game.get_platform_display }}
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="hero-stats">
+        {% if game.steam_rating %}
+        <div class="hero-stat-item hero-stat-center">
+          <div class="stat-label">Рейтинг</div>
+          <div class="stat-value">
+            <span class="rating-number">{% widthratio game.steam_rating 1 100 %}%</span>
+            <div class="star-rating" style="--star-pct:{% widthratio game.steam_rating 1 100 %}%"></div>
+          </div>
+        </div>
+        {% endif %}
+        
+        {% if game.metacritic_score %}
+        <div class="hero-stat-item hero-stat-center">
+          <div class="stat-label">Metacritic</div>
+          <div class="stat-value">
+            <div class="metacritic-badge {% if game.metacritic_score >= 75 %}good{% elif game.metacritic_score >= 50 %}mixed{% else %}bad{% endif %}">
+              {{ game.metacritic_score }}
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="hero-stat-item hero-stat-center" id="onlineBlock" style="display:none;">
+          <div class="stat-label">Онлайн</div>
+          <div class="stat-value online-value">
+            <span class="online-dot online-dot-glow"></span>
+            <span id="onlineCount"></span>
+          </div>
+        </div>
+      </div>
+
+      </div>
+    </div>
+    <div class="hero-meta-grid">
+      <div class="meta-item">
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        <div class="meta-content">
+          <span class="meta-label">Разработчик</span>
+          <span class="meta-value">{{ game.developer|default:"-" }}</span>
+        </div>
+      </div>
+      <div class="meta-item">
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+        <div class="meta-content">
+          <span class="meta-label">Издатель</span>
+          <span class="meta-value">{{ game.publisher|default:"-" }}</span>
+        </div>
+      </div>
+      <div class="meta-item">
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        <div class="meta-content">
+          <span class="meta-label">Дата выхода</span>
+          <span class="meta-value">{{ game.release_date|date:"d.m.Y"|default:"TBA" }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-actions">
+      {% if user.is_authenticated %}
+      <button class="btn btn-action {% if is_wished %}active{% endif %} wishlist-btn-lg"
+              data-game-id="{{ game.id }}" id="wishlistBtn">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="{% if is_wished %}currentColor{% else %}none{% endif %}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        {% if is_wished %}В списке желаемого{% else %}В список желаемого{% endif %}
+      </button>
+      <div class="owned-btn-lg-container" style="position: relative; display: inline-block;">
+        <button class="btn btn-action {% if is_owned %}active{% endif %} owned-btn-lg"
+                data-game-id="{{ game.id }}" id="ownedBtn"
+                onclick="toggleOwnedMenu(event, {{ game.id }})">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          {% if is_owned %}В библиотеке{% else %}Уже есть в библиотеке{% endif %}
+        </button>
+        <div id="owned-menu-{{ game.id }}" class="owned-menu" style="display: none; left: 0; top: 100%; margin-top: 5px;">
+          <div class="owned-menu-header">Платформа:</div>
+          <button onclick="submitOwnedPlatform(event, {{ game.id }}, 'steam')" class="owned-menu-btn">Steam</button>
+          <button onclick="submitOwnedPlatform(event, {{ game.id }}, 'gog')" class="owned-menu-btn">GOG</button>
+          <button onclick="submitOwnedPlatform(event, {{ game.id }}, 'epic')" class="owned-menu-btn">Epic Games</button>
+        </div>
+      </div>
+      {% else %}
+      <a href="/accounts/login/" class="btn btn-primary">Войдите для покупки</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Screenshots carousel (left 50%) + Prices (right 50%) -->
+  <div class="product-split">
+
+    <!-- Left: screenshot carousel -->
+    <div class="screenshot-carousel-block">
+      <h2 class="split-heading">Скриншоты</h2>
+      {% if screenshots %}
+      <div class="carousel-wrapper" id="screenshotCarousel">
+        <div class="carousel-track" id="carouselTrack">
+          {% for ss in screenshots %}
+          <div class="carousel-slide">
+            <img src="{{ ss.thumbnail_url|default:ss.url }}" alt="Screenshot {{ forloop.counter }}"
+                 loading="{% if forloop.first %}eager{% else %}lazy{% endif %}"
+                 class="carousel-img" data-full="{{ ss.url }}" style="cursor:zoom-in">
+          </div>
+          {% endfor %}
+        </div>
+        {% if screenshots|length > 1 %}
+        <button class="carousel-btn carousel-prev" id="carouselPrev" aria-label="Назад">&#8249;</button>
+        <button class="carousel-btn carousel-next" id="carouselNext" aria-label="Вперёд">&#8250;</button>
+        <div class="carousel-dots" id="carouselDots">
+          {% for ss in screenshots %}
+          <button class="carousel-dot {% if forloop.first %}active{% endif %}"
+                  data-index="{{ forloop.counter0 }}"></button>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="no-screenshots">Скриншоты не загружены</div>
+      {% endif %}
+    </div>
+
+    <!-- Right: prices — 2 blocks -->
+    <div class="prices-panel">
+      <h2 class="split-heading">Где купить</h2>
+
+      <!-- ① Официальные магазины — Россия -->
+      <div class="buy-block">
+        <div class="buy-block-header">
+          <span class="buy-block-title">🇷🇺 Официальные магазины — Россия</span>
+        </div>
+        <div class="prices-list">
+
+          <!-- Steam -->
+          {% if steam_price %}
+          <div class="price-row price-row-has{% if cheapest_marketplace == 'steam' %} price-row-best{% endif %}">
+            <span class="price-store-icon"><img src="/static/img/iqonsP/icons8-steam-32.png" width="16" height="16" alt="Steam" style="filter: brightness(0) invert(1);"></span>
+            <span class="price-store-label">Steam</span>
+            {% if cheapest_marketplace == 'steam' %}<span class="best-deal-label" style="color: var(--accent); font-weight: 600; font-size: 0.75rem; background: rgba(99,102,241,0.15); padding: 2px 6px; border-radius: 4px; margin-right: 4px;">🔥 Лучшая цена</span>{% endif %}
+            <span class="price-amount-wrap">
+              {% if steam_price.discount_percent > 0 %}
+              <span class="discount-badge">−{{ steam_price.discount_percent }}%</span>
+              {% endif %}
+              <strong class="price-amount{% if cheapest_marketplace == 'steam' %} price-best{% endif %}">{{ steam_price.price_rub|floatformat:0 }} ₽</strong>
+              {% if steam_price.original_price and steam_price.original_price != steam_price.price_rub %}
+              <s class="price-original">{{ steam_price.original_price|floatformat:0 }} ₽</s>
+              {% endif %}
+            </span>
+            {% if game.steam_appid %}
+            <a href="https://store.steampowered.com/app/{{ game.steam_appid }}/" target="_blank"
+               rel="noopener" class="btn btn-sm btn-primary">Купить →</a>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          <!-- Epic, GOG, EA -->
+          {% for store in other_store_prices %}
+          <div class="price-row{% if store.price and cheapest_marketplace == store.key %} price-row-best{% endif %}">
+            <span class="price-store-icon">{{ store.icon|safe }}</span>
+            <span class="price-store-label">{{ store.name }}</span>
+            {% if store.price and cheapest_marketplace == store.key %}<span class="best-deal-label" style="color: var(--accent); font-weight: 600; font-size: 0.75rem; background: rgba(99,102,241,0.15); padding: 2px 6px; border-radius: 4px; margin-right: 4px;">🔥 Лучшая цена</span>{% endif %}
+            {% if store.price %}
+            <span class="price-amount-wrap">
+              {% if store.price.discount_percent > 0 %}
+              <span class="discount-badge">−{{ store.price.discount_percent }}%</span>
+              {% endif %}
+              <strong class="price-amount{% if cheapest_marketplace == store.key %} price-best{% endif %}">{{ store.price.price_rub|floatformat:0 }} ₽</strong>
+              {% if store.price.original_price and store.price.original_price != store.price.price_rub %}
+              <s class="price-original">{{ store.price.original_price|floatformat:0 }} ₽</s>
+              {% endif %}
+            </span>
+            {% if store.price.url %}
+            <a href="{{ store.price.url }}" target="_blank" rel="noopener"
+               class="btn btn-sm btn-outline">Купить →</a>
+            {% endif %}
+            {% else %}
+            <span class="price-unavail-ru">Недоступно в РФ</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+
+        </div>
+        {% if steam_price and steam_price.price_low_rub and steam_price.price_low_rub < steam_price.price_rub %}
+        <div class="price-low-hint">
+          Исторический минимум Steam: <strong>{{ steam_price.price_low_rub|floatformat:0 }} ₽</strong>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if reseller_prices %}
+      <!-- Магазины посредников -->
+      <div class="buy-block">
+        <div class="buy-block-header">
+          <span class="buy-block-title">🛒 Магазины посредников</span>
+        </div>
+        <div class="prices-list">
+          {% for store in reseller_prices %}
+          <div class="price-row{% if store.price and cheapest_marketplace == store.key %} price-row-best{% endif %}">
+            <span class="price-store-icon">{{ store.icon }}</span>
+            <span class="price-store-label">{{ store.name }}</span>
+            {% if store.price and cheapest_marketplace == store.key %}<span class="best-deal-label" style="color: var(--accent); font-weight: 600; font-size: 0.75rem; background: rgba(99,102,241,0.15); padding: 2px 6px; border-radius: 4px; margin-right: 4px;">🔥 Лучшая цена</span>{% endif %}
+            <span class="price-amount-wrap">
+              {% if store.price.discount_percent > 0 %}
+              <span class="discount-badge">−{{ store.price.discount_percent }}%</span>
+              {% endif %}
+              <strong class="price-amount{% if cheapest_marketplace == store.key %} price-best{% endif %}">{{ store.price.price_rub|floatformat:0 }} ₽</strong>
+              {% if store.price.original_price and store.price.original_price != store.price.price_rub %}
+              <s class="price-original">{{ store.price.original_price|floatformat:0 }} ₽</s>
+              {% endif %}
+            </span>
+            {% if store.price.url %}
+            <a href="{{ store.price.url }}" target="_blank" rel="noopener"
+               class="btn btn-sm btn-outline">Купить →</a>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- ② Лучшая мировая цена — по одной на площадку -->
+      <div class="buy-block">
+        <div class="buy-block-header">
+          <span class="buy-block-title">🌍 Лучшая мировая цена</span>
+          <span class="buy-block-hint">Steam: минимум по регионам</span>
+        </div>
+        <div class="prices-list" id="bestPricesList">
+
+          <!-- Steam cheapest region — AJAX -->
+          {% if game.steam_appid %}
+          <div class="price-row price-row-best" id="steamBestRow">
+            <span class="price-store-icon"><img src="/static/img/iqonsP/icons8-steam-32.png" width="16" height="16" alt="Steam" style="filter: brightness(0) invert(1);"></span>
+            <span class="price-store-label">Steam</span>
+            <span class="price-amount-wrap" id="steamBestContent">
+              <span class="rp-loading">Загрузка...</span>
+            </span>
+          </div>
+          {% endif %}
+
+          <!-- Epic, GOG — AJAX cheapest region; EA — static RU price -->
+          {% for store in other_store_prices %}
+          {% if store.price %}
+          <div class="price-row">
+            <span class="price-store-icon">{{ store.icon|safe }}</span>
+            <span class="price-store-label">{{ store.name }}</span>
+            {% if store.key == 'gog' or store.key == 'epic' %}
+            <span class="price-amount-wrap best-mp-content" data-marketplace="{{ store.key }}">
+              <span class="rp-loading">Загрузка...</span>
+            </span>
+            {% else %}
+            <span class="price-amount-wrap">
+              {% if store.price.discount_percent > 0 %}
+              <span class="discount-badge">−{{ store.price.discount_percent }}%</span>
+              {% endif %}
+              <strong class="price-amount">{{ store.price.price_rub|floatformat:0 }} ₽</strong>
+              {% if store.price.original_price and store.price.original_price != store.price.price_rub %}
+              <s class="price-original">{{ store.price.original_price|floatformat:0 }} ₽</s>
+              {% endif %}
+              <span class="price-region-badge">Россия</span>
+            </span>
+            {% if store.price.url %}
+            <a href="{{ store.price.url }}" target="_blank" rel="noopener"
+               class="btn btn-sm btn-outline">Купить →</a>
+            {% endif %}
+            {% endif %}
+          </div>
+          {% endif %}
+          {% endfor %}
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Lower: trailer, description, reviews, recommendations -->
+  <div class="product-lower">
+    {% if game.trailer_youtube_id %}
+    <div class="trailer-section">
+      <h2>Трейлер</h2>
+      <div class="video-wrapper">
+        <iframe src="https://www.youtube.com/embed/{{ game.trailer_youtube_id }}"
+                frameborder="0" allowfullscreen loading="lazy"></iframe>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if game.description %}
+    <div class="description-section">
+      <div class="description-header">
+        <h2>Об игре</h2>
+        <div class="description-badges">
+          {% if game.product_type %}<span class="badge-outline">{{ game.get_product_type_display }}</span>{% endif %}
+          {% if game.platform %}<span class="badge-outline">{{ game.get_platform_display }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="description-container" id="descContainer">
+        <div class="description-info-grid">
+          <div class="desc-info-item">
+            <span class="info-icon">👨‍💻</span>
+            <div class="info-content">
+              <span class="info-label">Разработчик</span>
+              <span class="info-value">{{ game.developer|default:"Неизвестно" }}</span>
+            </div>
+          </div>
+          <div class="desc-info-item">
+            <span class="info-icon">🏢</span>
+            <div class="info-content">
+              <span class="info-label">Издатель</span>
+              <span class="info-value">{{ game.publisher|default:"Неизвестно" }}</span>
+            </div>
+          </div>
+          <div class="desc-info-item">
+            <span class="info-icon">📅</span>
+            <div class="info-content">
+              <span class="info-label">Дата выхода</span>
+              <span class="info-value">{{ game.release_date|date:"d E Y"|default:"TBA" }}</span>
+            </div>
+          </div>
+          {% if game.metacritic_score %}
+          <div class="desc-info-item">
+            <span class="info-icon">🏆</span>
+            <div class="info-content">
+              <span class="info-label">Metacritic</span>
+              <span class="info-value">{{ game.metacritic_score }} / 100</span>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        <hr class="desc-divider">
+        <div class="description-text" id="descText">
+          {{ game.description|clean_description|safe }}
+        </div>
+        <div class="description-overlay" id="descOverlay"></div>
+        <button class="btn-show-more" id="btnShowMore">Читать полностью ↓</button>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="reviews-section">
+      <h2>Отзывы Steam</h2>
+      {% if reviews %}
+      <div class="reviews-scroll-wrap">
+      <div class="reviews-rows">
+      {% for row_reviews in reviews_rows %}
+      <div class="reviews-row">
+        {% for review in row_reviews %}
+        <div class="rcm {% if review.is_positive %}rcm-pos{% else %}rcm-neg{% endif %}">
+          <div class="rcm-head">
+            <span class="rcm-vote">{% if review.is_positive %}👍{% else %}👎{% endif %}</span>
+            <span class="rcm-author">{{ review.author }}</span>
+            {% if review.playtime_hours > 0 %}<span class="rcm-hours">{{ review.playtime_hours }}ч</span>{% endif %}
+          </div>
+          <p class="rcm-text">{{ review.content|truncatechars:80 }}</p>
+          {% if review.content|length > 80 %}
+          <button class="rcm-expand"
+                  data-vote="{% if review.is_positive %}👍{% else %}👎{% endif %}"
+                  data-author="{{ review.author|escapejs }}"
+                  data-hours="{{ review.playtime_hours }}"
+                  data-full="{{ review.content|escapejs }}">Читать полностью</button>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      </div>{# /reviews-rows #}
+      </div>{# /reviews-scroll-wrap #}
+      {% else %}
+      <p class="text-muted">Отзывы ещё не загружены</p>
+      {% endif %}
+    </div>
+
+    <!-- Screenshot lightbox -->
+    <div id="ssLightbox" class="ss-lb-overlay">
+      <div class="ss-lb-backdrop" id="ssLbBackdrop"></div>
+      <button class="ss-lb-close" id="ssLbClose" aria-label="Закрыть">&#x2715;</button>
+      <button class="ss-lb-nav ss-lb-prev" id="ssLbPrev" aria-label="Назад">&#8249;</button>
+      <button class="ss-lb-nav ss-lb-next" id="ssLbNext" aria-label="Вперёд">&#8250;</button>
+      <div class="ss-lb-box">
+        <img id="ssLbImg" src="" alt="">
+      </div>
+    </div>
+
+    <!-- Review modal -->
+    <div id="reviewModal" class="rm-overlay">
+      <div class="rm-backdrop" id="rmBackdrop"></div>
+      <div class="rm-box">
+        <div class="rm-head">
+          <span id="rmVote"></span>
+          <span id="rmAuthor" class="rm-author"></span>
+          <span id="rmHours" class="rm-hours"></span>
+          <button class="rm-close" id="rmClose">✕</button>
+        </div>
+        <p id="rmText" class="rm-text"></p>
+      </div>
+    </div>
+
+    {% if game.steam_appid %}
+    <div class="sysreq-section" id="sysreqSection">
+      <h2>Системные требования</h2>
+      <div id="sysreqContent" class="sysreq-loading">Загрузка...</div>
+    </div>
+    {% endif %}
+
+    {% if recommendations %}
+    <div class="recommendations-section">
+      <h2>Похожие игры</h2>
+      <div class="recommendations-row">
+        {% for rec in recommendations %}
+        <a href="/catalog/{{ rec.slug }}/" class="rec-card-row">
+          {% if rec.header_image %}
+          <img src="{{ rec.header_image }}" alt="{{ rec.name }}">
+          {% endif %}
+          <div class="rec-info">
+            <span class="rec-name">{{ rec.name }}</span>
+            {% with p=rec.get_min_price %}
+            {% if p %}<span class="rec-price">{{ p|floatformat:0 }} ₽</span>{% endif %}
+            {% endwith %}
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const GAME_ID = {{ game.id }};
+const STEAM_APPID = {{ game.steam_appid|default:'null' }};
+const IS_AUTH = {% if user.is_authenticated %}true{% else %}false{% endif %};
+</script>
+<script src="/static/js/catalog.js"></script>
+<script src="/static/js/product.js"></script>
+<script>
+(function () {
+  var track = document.getElementById('carouselTrack');
+  if (!track) return;
+  var total = track.children.length;
+  if (total <= 1) return;
+
+  var current = 0;
+  var dots = Array.from(document.querySelectorAll('.carousel-dot'));
+  var prevBtn = document.getElementById('carouselPrev');
+  var nextBtn = document.getElementById('carouselNext');
+  var wrapper = document.getElementById('screenshotCarousel');
+
+  function goTo(n) {
+    current = ((n % total) + total) % total;
+    track.style.transform = 'translateX(-' + (current * 100) + '%)';
+    dots.forEach(function (d, i) { d.classList.toggle('active', i === current); });
+  }
+
+  dots.forEach(function (d, i) { d.addEventListener('click', function () { goTo(i); }); });
+  if (prevBtn) prevBtn.addEventListener('click', function () { goTo(current - 1); });
+  if (nextBtn) nextBtn.addEventListener('click', function () { goTo(current + 1); });
+
+  var timer = setInterval(function () { goTo(current + 1); }, 3000);
+
+  if (wrapper) {
+    wrapper.addEventListener('mouseenter', function () { clearInterval(timer); });
+    wrapper.addEventListener('mouseleave', function () {
+      timer = setInterval(function () { goTo(current + 1); }, 3000);
+    });
+  }
+})();
+
+/* ── Screenshot lightbox ── */
+(function () {
+  var imgs = Array.from(document.querySelectorAll('.carousel-img'));
+  if (!imgs.length) return;
+
+  var lb      = document.getElementById('ssLightbox');
+  var lbImg   = document.getElementById('ssLbImg');
+  var lbClose = document.getElementById('ssLbClose');
+  var lbBack  = document.getElementById('ssLbBackdrop');
+  var lbPrev  = document.getElementById('ssLbPrev');
+  var lbNext  = document.getElementById('ssLbNext');
+  var cur = 0;
+
+  function show(idx) {
+    cur = ((idx % imgs.length) + imgs.length) % imgs.length;
+    lbImg.src = '';
+    lbImg.classList.add('ss-lb-loading');
+    var full = imgs[cur].dataset.full;
+    var tmp = new Image();
+    tmp.onload = function () { lbImg.src = full; lbImg.classList.remove('ss-lb-loading'); };
+    tmp.onerror = function () { lbImg.src = full; lbImg.classList.remove('ss-lb-loading'); };
+    tmp.src = full;
+    lb.classList.add('ss-lb-open');
+    document.body.style.overflow = 'hidden';
+    lbPrev.style.display = imgs.length > 1 ? '' : 'none';
+    lbNext.style.display = imgs.length > 1 ? '' : 'none';
+  }
+
+  function close() {
+    lb.classList.remove('ss-lb-open');
+    document.body.style.overflow = '';
+    lbImg.src = '';
+  }
+
+  imgs.forEach(function (img, i) {
+    img.addEventListener('click', function () { show(i); });
+  });
+  lbClose.addEventListener('click', close);
+  lbBack.addEventListener('click', close);
+  lbPrev.addEventListener('click', function () { show(cur - 1); });
+  lbNext.addEventListener('click', function () { show(cur + 1); });
+  document.addEventListener('keydown', function (e) {
+    if (!lb.classList.contains('ss-lb-open')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowLeft') show(cur - 1);
+    if (e.key === 'ArrowRight') show(cur + 1);
+  });
+})();
+
+/* ── Review modal ── */
+(function () {
+  var modal = document.getElementById('reviewModal');
+  if (!modal) return;
+
+  function open(btn) {
+    document.getElementById('rmVote').textContent   = btn.dataset.vote;
+    document.getElementById('rmAuthor').textContent = btn.dataset.author;
+    var h = parseInt(btn.dataset.hours, 10);
+    document.getElementById('rmHours').textContent  = h > 0 ? h + ' ч.' : '';
+    document.getElementById('rmText').textContent   = btn.dataset.full;
+    modal.classList.add('rm-open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function close() {
+    modal.classList.remove('rm-open');
+    document.body.style.overflow = '';
+  }
+
+  document.querySelectorAll('.rcm-expand').forEach(function (btn) {
+    btn.addEventListener('click', function () { open(this); });
+  });
+  document.getElementById('rmClose').addEventListener('click', close);
+  document.getElementById('rmBackdrop').addEventListener('click', close);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+
+/* ── Price history ── */
+(function () {
+  var tabs = document.querySelectorAll('.ph-tab');
+  var content = document.getElementById('priceHistoryContent');
+  if (!tabs.length || !content) return;
+
+  function fmt(n) { return Math.round(n).toLocaleString('ru-RU') + ' ₽'; }
+
+  function load(mp) {
+    content.innerHTML = '<span class="rp-loading">Загрузка...</span>';
+    fetch('/catalog/api/price-history/' + GAME_ID + '/?marketplace=' + mp)
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        var h = data.history || [];
+        if (!h.length) {
+          content.innerHTML = '<p class="rp-unavail">Нет данных о ценах</p>';
+          return;
+        }
+        var rows = h.slice().reverse().slice(0, 20).map(function(e) {
+          var disc = e.discount_percent > 0
+            ? '<span class="discount-badge">−' + e.discount_percent + '%</span>' : '';
+          var orig = (e.original_price && e.original_price !== e.price_rub)
+            ? ' <s class="price-original">' + fmt(e.original_price) + '</s>' : '';
+          return '<tr><td>' + e.recorded_at + '</td><td><strong>' + fmt(e.price_rub) +
+            '</strong>' + orig + '</td><td>' + disc + '</td></tr>';
+        }).join('');
+        content.innerHTML =
+          '<table class="ph-table"><thead><tr>' +
+          '<th>Дата</th><th>Цена</th><th>Скидка</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table>';
+      })
+      .catch(function() {
+        content.innerHTML = '<p class="rp-unavail">Не удалось загрузить</p>';
+      });
+  }
+
+  tabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      tabs.forEach(function(t) { t.classList.remove('active'); });
+      this.classList.add('active');
+      load(this.dataset.mp);
+    });
+  });
+
+  load('steam');
+})();
+
+/* ── Description toggle ── */
+(function () {
+  var container = document.getElementById('descContainer');
+  var text = document.getElementById('descText');
+  var btn = document.getElementById('btnShowMore');
+  var overlay = document.getElementById('descOverlay');
+
+  if (!container || !text || !btn) return;
+
+  // Check if content is short enough to not need a toggle
+  if (text.scrollHeight <= 500) {
+    container.style.maxHeight = 'none';
+    btn.style.display = 'none';
+    overlay.style.display = 'none';
+    return;
+  }
+
+  btn.addEventListener('click', function () {
+    container.classList.add('expanded');
+  });
+})();
+
+/* ── Block 2: cheapest region per marketplace ── */
+(function () {
+  function fmtRub(n) { return Math.round(n).toLocaleString('ru-RU') + ' ₽'; }
+
+  function renderBest(el, data) {
+    var rows = data.results || [];
+    if (!rows.length) { el.innerHTML = '<span class="rp-unavail">Нет данных по регионам</span>'; return; }
+    var b = rows[0];
+    var disc = b.discount ? '<span class="discount-badge">−' + b.discount + '%</span> ' : '';
+    var orig = (b.original_rub && b.original_rub !== b.price_rub)
+      ? ' <s class="price-original">' + fmtRub(b.original_rub) + '</s>' : '';
+    var local = ' <span class="rp-local">' + b.price_local.toFixed(2) + ' ' + b.currency + '</span>';
+    el.innerHTML = disc +
+      '<strong class="price-amount price-best">' + fmtRub(b.price_rub) + '</strong>' +
+      orig + local +
+      ' <span class="price-region-badge">' + b.region_name + '</span>';
+  }
+
+  function loadBest(el, marketplace) {
+    fetch('/catalog/api/cheapest-regions/' + GAME_ID + '/?marketplace=' + marketplace)
+      .then(function (r) { return r.json(); })
+      .then(function (data) { renderBest(el, data); })
+      .catch(function () { el.innerHTML = '<span class="rp-unavail">Не удалось загрузить</span>'; });
+  }
+
+  // Steam
+  var steamEl = document.getElementById('steamBestContent');
+  if (steamEl && STEAM_APPID) loadBest(steamEl, 'steam');
+
+  // Epic, GOG
+  document.querySelectorAll('.best-mp-content').forEach(function (el) {
+    loadBest(el, el.dataset.marketplace);
+  });
+})();
+</script>
+<script>
+(function () {
+  var el = document.getElementById('sysreqContent');
+  if (!el || !STEAM_APPID) return;
+
+  fetch('/catalog/api/system-requirements/' + GAME_ID + '/')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (data.error || (!data.minimum.length && !data.recommended.length)) {
+        document.getElementById('sysreqSection').style.display = 'none';
+        return;
+      }
+      function renderCol(items, title) {
+        if (!items || !items.length) return '';
+        var rows = items.map(function (item) {
+          return '<tr><td class="sr-label">' + item.label + '</td><td class="sr-value">' + item.value + '</td></tr>';
+        }).join('');
+        return '<div class="sr-col"><h3 class="sr-title">' + title + '</h3><table class="sr-table">' + rows + '</table></div>';
+      }
+      el.className = 'sysreq-cols';
+      el.innerHTML = renderCol(data.minimum, 'Минимальные') + renderCol(data.recommended, 'Рекомендуемые');
+    })
+    .catch(function () {
+      document.getElementById('sysreqSection').style.display = 'none';
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Каталог{% endblock %}
+
+{% block content %}
+<div class="container catalog-page">
+  <aside class="catalog-sidebar">
+    <form method="GET" id="filterForm">
+      <div class="filter-section">
+        <h3>Поиск</h3>
+        <div class="search-box">
+          <input type="text" name="q" value="{{ filters.q }}" placeholder="Название игры..." class="form-input">
+        </div>
+      </div>
+
+      <div class="filter-section">
+        <h3>Жанр</h3>
+        {% for genre in genres %}
+        <label class="checkbox-label">
+          <input type="checkbox" name="genre" value="{{ genre.slug }}"
+            {% if genre.slug in filters.genre %}checked{% endif %}>
+          {{ genre.name }}
+        </label>
+        {% endfor %}
+      </div>
+
+      <div class="filter-section">
+        <h3>Тип</h3>
+        <select name="type" class="form-input">
+          <option value="">Все типы</option>
+          <option value="game" {% if filters.type == 'game' %}selected{% endif %}>Игра</option>
+          <option value="subscription" {% if filters.type == 'subscription' %}selected{% endif %}>Подписка</option>
+          <option value="key" {% if filters.type == 'key' %}selected{% endif %}>Ключ</option>
+          <option value="dlc" {% if filters.type == 'dlc' %}selected{% endif %}>DLC</option>
+        </select>
+      </div>
+
+      <div class="filter-section">
+        <h3>Платформа</h3>
+        <select name="platform" class="form-input">
+          <option value="">Все платформы</option>
+          <option value="pc" {% if filters.platform == 'pc' %}selected{% endif %}>PC</option>
+          <option value="playstation" {% if filters.platform == 'playstation' %}selected{% endif %}>PlayStation</option>
+          <option value="xbox" {% if filters.platform == 'xbox' %}selected{% endif %}>Xbox</option>
+          <option value="nintendo" {% if filters.platform == 'nintendo' %}selected{% endif %}>Nintendo</option>
+        </select>
+      </div>
+
+      <div class="filter-section">
+        <h3>Цена (руб.)</h3>
+        <div class="price-range">
+          <input type="number" name="price_min" value="{{ filters.price_min }}" placeholder="От" class="form-input price-input">
+          <span>—</span>
+          <input type="number" name="price_max" value="{{ filters.price_max }}" placeholder="До" class="form-input price-input">
+        </div>
+      </div>
+
+      {% if user.is_authenticated %}
+      <div class="filter-section">
+        <label class="checkbox-label toggle-label">
+          <input type="checkbox" name="hide_owned" value="1" {% if filters.hide_owned %}checked{% endif %}>
+          <span class="toggle-slider"></span>
+          Скрыть купленные
+        </label>
+      </div>
+      {% endif %}
+
+      <button type="submit" class="btn btn-primary w-full">Применить</button>
+      <a href="/catalog/" class="btn btn-ghost w-full">Сбросить</a>
+    </form>
+  </aside>
+
+  <div class="catalog-main">
+
+    <div class="catalog-header">
+      {% if is_recommendations %}
+      <h1>Рекомендовано для вас</h1>
+      {% else %}
+      <h1>Каталог игр</h1>
+      {% endif %}
+      <span class="results-count">{{ page_obj.paginator.count }} результатов</span>
+    </div>
+
+    {% if page_obj.object_list %}
+    <div class="games-grid">
+      {% for game in page_obj %}
+      <div class="game-card {% if game.id in owned_ids %}owned{% endif %}">
+        <a href="/catalog/{{ game.slug }}/" class="card-img-wrap">
+          {% if game.header_image %}
+          <img src="{{ game.header_image }}" alt="{{ game.name }}" loading="lazy">
+          {% else %}
+          <div class="no-image">🎮</div>
+          {% endif %}
+          {% if game.id in owned_ids %}
+          <span class="badge badge-owned">✓ Куплена</span>
+          {% endif %}
+        </a>
+        <div class="card-body">
+          <h3 class="card-title">
+            <a href="/catalog/{{ game.slug }}/">{{ game.name }}</a>
+          </h3>
+          <div class="card-genres">
+            {% for genre in game.genres.all|slice:":3" %}
+            <span class="tag">{{ genre.name }}</span>
+            {% endfor %}
+          </div>
+          <div class="card-bottom">
+            {% if game.steam_rating %}
+            <div class="card-rating">
+              <span class="star-rating" style="--star-pct: {% widthratio game.steam_rating 1 100 %}%"></span>
+              <span class="card-rating-pct">{% widthratio game.steam_rating 1 100 %}%</span>
+              {% if game.steam_review_count %}
+              <span class="rating-count">{{ game.steam_review_count }}</span>
+              {% endif %}
+            </div>
+            {% endif %}
+            <div class="card-footer">
+              <div class="price-block">
+                {% with min_price=game.get_min_price %}
+                {% if min_price %}
+                <span class="price">{{ min_price|floatformat:0 }} ₽</span>
+                {% else %}
+                <span class="price-free">Бесплатно</span>
+                {% endif %}
+                {% endwith %}
+              </div>
+              {% if user.is_authenticated %}
+              <div class="card-actions">
+                <button class="btn-icon wishlist-btn {% if game.id in wished_ids %}active{% endif %}"
+                        data-game-id="{{ game.id }}"
+                        title="{% if game.id in wished_ids %}Убрать из вишлиста{% else %}В вишлист{% endif %}">
+                  {% if game.id in wished_ids %}♥{% else %}♡{% endif %}
+                </button>
+                <div class="owned-dropdown-container" style="position: relative; display: inline-block;">
+                  <button class="btn-icon owned-btn {% if game.id in owned_ids %}active{% endif %}"
+                          data-game-id="{{ game.id }}"
+                          title="{% if game.id in owned_ids %}Убрать из библиотеки{% else %}Уже куплена{% endif %}"
+                          onclick="toggleOwnedMenu(event, {{ game.id }})">
+                    {% if game.id in owned_ids %}✓{% else %}+{% endif %}
+                  </button>
+                  <div id="owned-menu-{{ game.id }}" class="owned-menu" style="display: none; right: 0; bottom: 100%; margin-bottom: 5px;">
+                    <div class="owned-menu-header">Платформа:</div>
+                    <button onclick="submitOwnedPlatform(event, {{ game.id }}, 'steam')" class="owned-menu-btn">Steam</button>
+                    <button onclick="submitOwnedPlatform(event, {{ game.id }}, 'gog')" class="owned-menu-btn">GOG</button>
+                    <button onclick="submitOwnedPlatform(event, {{ game.id }}, 'epic')" class="owned-menu-btn">Epic Games</button>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="pagination">
+      {% if page_obj.has_previous %}
+      <a href="?{% include 'partials/query_params.html' %}&page={{ page_obj.previous_page_number }}" class="btn btn-ghost">← Назад</a>
+      {% endif %}
+
+      <span class="page-info">Стр. {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+
+      {% if page_obj.has_next %}
+      <a href="?{% include 'partials/query_params.html' %}&page={{ page_obj.next_page_number }}" class="btn btn-ghost">Вперёд →</a>
+      {% endif %}
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">🔍</div>
+      <h2>Ничего не найдено</h2>
+      <p>Попробуйте изменить фильтры или поисковый запрос</p>
+      <a href="/catalog/" class="btn btn-primary">Сбросить фильтры</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/catalog.js"></script>
+{% endblock %}

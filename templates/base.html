@@ -1,0 +1,103 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#11141d">
+  <link rel="icon" type="image/png" href="{% static 'img/logo/lolo.png' %}">
+  <link rel="manifest" href="/static/manifest.json">
+  <title>{% block title %}GameHub{% endblock %} — Агрегатор цифровых товаров</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <button class="burger-btn" onclick="toggleMobileNav()" aria-label="Меню">☰</button>
+    <a href="/catalog/" class="logo">
+      <img src="{% static 'img/logo/lolo.png' %}" alt="Logo" class="logo-img">
+      GameHub
+    </a>
+
+    <nav class="nav-main" id="mobileNav">
+      <a href="/catalog/" class="nav-link {% if request.resolver_match.app_name == 'catalog' and request.path == '/catalog/' %}active{% endif %}">Каталог</a>
+      {% if user.is_authenticated %}
+      <a href="/catalog/recommendations/" class="nav-link {% if 'recommendations' in request.path %}active{% endif %}">Рекомендации</a>
+      <a href="/social/feed/" class="nav-link {% if 'feed' in request.path %}active{% endif %}">Лента</a>
+      <a href="/social/friends/" class="nav-link {% if 'friends' in request.path %}active{% endif %}">Друзья</a>
+      <a href="/social/groups/" class="nav-link {% if 'groups' in request.path %}active{% endif %}">Группы</a>
+      {% endif %}
+    </nav>
+
+    <div class="header-right">
+      {% if user.is_authenticated and user.is_staff %}
+        <a href="/catalog/admin-panel/" class="nav-link" title="Управление каталогом">⚙ Каталог</a>
+      {% endif %}
+      {% if user.is_authenticated %}
+        <a href="/achievements/" class="nav-link" title="Достижения">🏆</a>
+        <div class="user-menu">
+          <button class="user-btn" onclick="toggleUserMenu()">
+            <img src="{{ user.get_avatar_url }}" alt="" class="avatar-sm">
+            <span>{{ user.username }}</span>
+            <span class="chevron">▾</span>
+          </button>
+          <div class="user-dropdown" id="userDropdown">
+            <a href="/accounts/profile/{{ user.pk }}/">Профиль</a>
+            <a href="{% url 'accounts:user_games' user.pk %}">Библиотека</a>
+            <a href="/accounts/wishlist/">Вишлист</a>
+            {% if user.steam_id %}
+            <a href="/accounts/steam/sync/">Синхр. Steam</a>
+            {% else %}
+            <a href="/accounts/steam/">Привязать Steam</a>
+            {% endif %}
+            <hr>
+            <a href="/accounts/logout/">Выйти</a>
+          </div>
+        </div>
+      {% else %}
+        <a href="/accounts/login/" class="btn btn-ghost">Войти</a>
+        <a href="/accounts/register/" class="btn btn-primary">Регистрация</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+{% if messages %}
+<div class="messages-container">
+  {% for msg in messages %}
+  <div class="message message-{{ msg.tags }}">
+    {{ msg }}
+    <button onclick="this.parentElement.remove()" class="msg-close">×</button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<main class="main-content">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>© 2026 GameHub — Агрегатор цифровых товаров</p>
+  </div>
+</footer>
+
+<script src="/static/js/main.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('/static/sw.js').then(function(registration) {
+        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+      }, function(err) {
+        console.log('ServiceWorker registration failed: ', err);
+      });
+    });
+  }
+</script>
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

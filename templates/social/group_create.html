@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Создать группу{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="form-page">
+    <h1>Создать группу</h1>
+    <form method="POST" enctype="multipart/form-data" class="form-card">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Название *</label>
+        <input type="text" name="name" required class="form-input" placeholder="Название группы">
+      </div>
+      <div class="form-group">
+        <label>Описание</label>
+        <textarea name="description" class="form-input" rows="3" placeholder="Расскажите о группе..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Аватар (необязательно)</label>
+        <input type="file" name="avatar" accept="image/*" class="form-input">
+      </div>
+      {% if messages %}
+      {% for msg in messages %}
+      <div class="form-error">{{ msg }}</div>
+      {% endfor %}
+      {% endif %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Создать</button>
+        <a href="/social/groups/" class="btn btn-ghost">Отмена</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Мой вишлист{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h1>♥ Мой вишлист</h1>
+  {% if wishlist %}
+  <div class="wishlist-grid">
+    {% for item in wishlist %}
+    <div class="wishlist-card" id="wc-{{ item.game.id }}">
+      <a href="/catalog/{{ item.game.slug }}/">
+        {% if item.game.header_image %}
+        <img src="{{ item.game.header_image }}" alt="{{ item.game.name }}">
+        {% endif %}
+      </a>
+      <div class="wc-body">
+        <a href="/catalog/{{ item.game.slug }}/" class="wc-title">{{ item.game.name }}</a>
+        <div class="wc-price">
+          {% with p=item.game.get_min_price %}
+          {% if p %}от {{ p|floatformat:0 }} ₽{% else %}Бесплатно{% endif %}
+          {% endwith %}
+        </div>
+        <div class="wc-meta">
+          {% if item.source == 'steam' %}<span class="tag">Steam</span>{% endif %}
+          <span class="text-muted">{{ item.added_at|date:"d.m.Y" }}</span>
+        </div>
+        <div class="wc-actions">
+          <a href="/catalog/{{ item.game.slug }}/" class="btn btn-sm btn-primary">Смотреть цены</a>
+          <button class="btn btn-sm btn-danger" onclick="removeWishlist({{ item.game.id }})">✕</button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">♡</div>
+    <h2>Вишлист пуст</h2>
+    <p>Добавляйте игры из каталога</p>
+    <a href="/catalog/" class="btn btn-primary">Перейти в каталог</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function removeWishlist(gameId) {
+  fetch(`/catalog/action/wishlist/${gameId}/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': getCsrf()}
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.action === 'removed') {
+      document.getElementById(`wc-${gameId}`)?.remove();
+    }
+  });
+}
+</script>
+{% endblock %}

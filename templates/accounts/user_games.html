@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% block title %}Игры пользователя - {{ profile_user.username }}{% endblock %}
+
+{% block content %}
+<style>
+  .edit-mode .game-checkbox-container { display: block !important; }
+  .game-checkbox-container {
+    display: none;
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 10;
+  }
+  .game-checkbox {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+  }
+  .wishlist-card { position: relative; }
+  .floating-action-bar {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1b2838;
+    border: 1px solid #417a9b;
+    padding: 15px 30px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    display: none;
+    z-index: 1000;
+    align-items: center;
+    gap: 20px;
+  }
+</style>
+
+<div class="container" id="libraryContainer">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
+    <h1 style="margin-bottom: 0;">🎮 Игры пользователя: {{ profile_user.username }}</h1>
+    <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
+      <div class="search-container" style="flex: 0 1 300px;">
+        <input type="text" id="gameSearchInput" class="form-control" placeholder="Поиск по названию..." style="width: 100%; padding: 8px 12px; border-radius: 4px; border: 1px solid #1b2838; background: #2a475e; color: #c6d4df;">
+      </div>
+      {% if is_own %}
+      <button class="btn btn-primary" id="toggleEditBtn">Редактировать</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="floating-action-bar" id="floatingActionBar">
+    <span style="color: #c6d4df; font-weight: bold;">Выбрано: <span id="selectedCount">0</span></span>
+    <button class="btn btn-danger" id="deleteSelectedBtn" disabled>Удалить выбранные</button>
+    <button class="btn btn-ghost" id="cancelEditBtn">Отмена</button>
+  </div>
+
+  <div class="games-library-section">
+    <h2 class="collapsible-header" onclick="toggleSection('steam-games')" style="cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px;">
+      <span class="toggle-icon" id="icon-steam-games" style="display: inline-block; transition: transform 0.3s; font-size: 0.8em;">▼</span>
+      <img src="/static/img/iqonsP/icons8-steam-32.png" width="32" height="32" alt="Steam" style="filter: brightness(0) invert(1);">
+      <span>Игры в Steam</span> <span class="text-muted" style="font-size: 0.8em; margin-left: auto;">(<span class="lib-count">{{ steam_games|length }}</span>)</span>
+    </h2>
+    <div id="steam-games" style="display: block;">
+      {% if steam_games %}
+      <div class="wishlist-grid" style="margin-top: 20px; margin-bottom: 40px;">
+        {% for item in steam_games %}
+        <div class="wishlist-card" id="library-item-{{ item.id }}">
+          <div class="game-checkbox-container">
+            <input type="checkbox" class="game-checkbox" value="{{ item.id }}">
+          </div>
+          <a href="/catalog/{{ item.game.slug }}/">
+            {% if item.game.header_image %}
+            <img src="{{ item.game.header_image }}" alt="{{ item.game.name }}">
+            {% endif %}
+          </a>
+          <div class="wc-body">
+            <a href="/catalog/{{ item.game.slug }}/" class="wc-title">{{ item.game.name }}</a>
+            <div class="wc-meta">
+              {% if item.playtime_minutes %}
+                <span class="text-muted">В игре: {{ item.playtime_minutes }} мин.</span>
+              {% else %}
+                <span class="text-muted">Добавлено: {{ item.added_at|date:"d.m.Y" }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted empty-msg" style="margin-bottom: 40px;">Нет игр в Steam</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="games-library-section">
+    <h2 class="collapsible-header" onclick="toggleSection('gog-games')" style="cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px;">
+      <span class="toggle-icon" id="icon-gog-games" style="display: inline-block; transition: transform 0.3s; font-size: 0.8em;">▼</span>
+      <img src="/static/img/iqonsP/icons8-gog.com-32.png" width="32" height="32" alt="GOG" style="filter: brightness(0) invert(1);">
+      <span>Игры в GOG</span> <span class="text-muted" style="font-size: 0.8em; margin-left: auto;">(<span class="lib-count">{{ gog_games|length }}</span>)</span>
+    </h2>
+    <div id="gog-games" style="display: block;">
+      {% if gog_games %}
+      <div class="wishlist-grid" style="margin-top: 20px; margin-bottom: 40px;">
+        {% for item in gog_games %}
+        <div class="wishlist-card" id="library-item-{{ item.id }}">
+          <div class="game-checkbox-container">
+            <input type="checkbox" class="game-checkbox" value="{{ item.id }}">
+          </div>
+          <a href="/catalog/{{ item.game.slug }}/">
+            {% if item.game.header_image %}
+            <img src="{{ item.game.header_image }}" alt="{{ item.game.name }}">
+            {% endif %}
+          </a>
+          <div class="wc-body">
+            <a href="/catalog/{{ item.game.slug }}/" class="wc-title">{{ item.game.name }}</a>
+            <div class="wc-meta">
+              {% if item.playtime_minutes %}
+                <span class="text-muted">В игре: {{ item.playtime_minutes }} мин.</span>
+              {% else %}
+                <span class="text-muted">Добавлено: {{ item.added_at|date:"d.m.Y" }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted empty-msg" style="margin-bottom: 40px;">Нет игр в GOG</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="games-library-section">
+    <h2 class="collapsible-header" onclick="toggleSection('epic-games')" style="cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px;">
+      <span class="toggle-icon" id="icon-epic-games" style="display: inline-block; transition: transform 0.3s; font-size: 0.8em;">▼</span>
+      <img src="/static/img/iqonsP/icons8-epic-games-32.png" width="32" height="32" alt="Epic Games" style="filter: brightness(0) invert(1);">
+      <span>Игры в Epic Games</span> <span class="text-muted" style="font-size: 0.8em; margin-left: auto;">(<span class="lib-count">{{ epic_games|length }}</span>)</span>
+    </h2>
+    <div id="epic-games" style="display: block;">
+      {% if epic_games %}
+      <div class="wishlist-grid" style="margin-top: 20px; margin-bottom: 40px;">
+        {% for item in epic_games %}
+        <div class="wishlist-card" id="library-item-{{ item.id }}">
+          <div class="game-checkbox-container">
+            <input type="checkbox" class="game-checkbox" value="{{ item.id }}">
+          </div>
+          <a href="/catalog/{{ item.game.slug }}/">
+            {% if item.game.header_image %}
+            <img src="{{ item.game.header_image }}" alt="{{ item.game.name }}">
+            {% endif %}
+          </a>
+          <div class="wc-body">
+            <a href="/catalog/{{ item.game.slug }}/" class="wc-title">{{ item.game.name }}</a>
+            <div class="wc-meta">
+              {% if item.playtime_minutes %}
+                <span class="text-muted">В игре: {{ item.playtime_minutes }} мин.</span>
+              {% else %}
+                <span class="text-muted">Добавлено: {{ item.added_at|date:"d.m.Y" }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted empty-msg" style="margin-bottom: 40px;">Нет игр в Epic Games</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleSection(id) {
+  const section = document.getElementById(id);
+  const icon = document.getElementById('icon-' + id);
+  if (section.style.display === 'none') {
+    section.style.display = 'block';
+    icon.style.transform = 'rotate(0deg)';
+  } else {
+    section.style.display = 'none';
+    icon.style.transform = 'rotate(-90deg)';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const searchInput = document.getElementById('gameSearchInput');
+  const toggleEditBtn = document.getElementById('toggleEditBtn');
+  const cancelEditBtn = document.getElementById('cancelEditBtn');
+  const libraryContainer = document.getElementById('libraryContainer');
+  const floatingActionBar = document.getElementById('floatingActionBar');
+  const checkboxes = document.querySelectorAll('.game-checkbox');
+  const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+  const selectedCountSpan = document.getElementById('selectedCount');
+  
+  // Search logic
+  if (searchInput) {
+    searchInput.addEventListener('input', function() {
+      const searchTerm = this.value.toLowerCase();
+      const sections = document.querySelectorAll('.games-library-section');
+      
+      sections.forEach(section => {
+        const cards = section.querySelectorAll('.wishlist-card');
+        let hasVisibleCards = false;
+        
+        cards.forEach(card => {
+          const titleElement = card.querySelector('.wc-title');
+          if (titleElement) {
+            const title = titleElement.textContent.toLowerCase();
+            if (title.includes(searchTerm)) {
+              card.style.display = 'flex';
+              hasVisibleCards = true;
+            } else {
+              card.style.display = 'none';
+            }
+          }
+        });
+        
+        const grid = section.querySelector('.wishlist-grid');
+        const emptyMsg = section.querySelector('.empty-msg') || section.querySelector('.text-muted:not(.wc-meta .text-muted):not(h2 .text-muted)');
+        
+        if (grid) {
+          if (hasVisibleCards) {
+            grid.style.display = 'grid';
+            if (emptyMsg) emptyMsg.style.display = 'none';
+          } else {
+            grid.style.display = 'none';
+            if (emptyMsg) {
+              emptyMsg.style.display = 'block';
+              emptyMsg.textContent = 'Ничего не найдено';
+            }
+          }
+        }
+      });
+    });
+  }
+
+  // Edit Mode Logic
+  function updateSelection() {
+    const checked = document.querySelectorAll('.game-checkbox:checked');
+    selectedCountSpan.textContent = checked.length;
+    deleteSelectedBtn.disabled = checked.length === 0;
+  }
+
+  if (toggleEditBtn) {
+    toggleEditBtn.addEventListener('click', function() {
+      libraryContainer.classList.add('edit-mode');
+      floatingActionBar.style.display = 'flex';
+      toggleEditBtn.style.display = 'none';
+      if(searchInput) searchInput.parentElement.style.display = 'none';
+    });
+  }
+
+  if (cancelEditBtn) {
+    cancelEditBtn.addEventListener('click', function() {
+      libraryContainer.classList.remove('edit-mode');
+      floatingActionBar.style.display = 'none';
+      if (toggleEditBtn) toggleEditBtn.style.display = 'block';
+      if(searchInput) searchInput.parentElement.style.display = 'block';
+      
+      // Uncheck all
+      checkboxes.forEach(cb => cb.checked = false);
+      updateSelection();
+    });
+  }
+
+  checkboxes.forEach(cb => {
+    cb.addEventListener('change', updateSelection);
+  });
+
+  if (deleteSelectedBtn) {
+    deleteSelectedBtn.addEventListener('click', async function() {
+      const checked = document.querySelectorAll('.game-checkbox:checked');
+      const ids = Array.from(checked).map(cb => parseInt(cb.value));
+      
+      if (!confirm(`Вы уверены, что хотите удалить ${ids.length} игр(ы) из вашей библиотеки?`)) {
+        return;
+      }
+
+      deleteSelectedBtn.disabled = true;
+      deleteSelectedBtn.textContent = 'Удаление...';
+
+      const res = await fetch("{% url 'accounts:remove_library_games' %}", {
+        method: 'POST',
+        headers: { 
+          'X-CSRFToken': getCsrf(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ item_ids: ids })
+      });
+
+      if (res.ok) {
+        // Remove cards from DOM
+        checked.forEach(cb => {
+          const card = document.getElementById('library-item-' + cb.value);
+          if (card) {
+            const section = card.closest('.games-library-section');
+            card.remove();
+            
+            // Update counter
+            if (section) {
+              const countSpan = section.querySelector('.lib-count');
+              if (countSpan) {
+                countSpan.textContent = Math.max(0, parseInt(countSpan.textContent) - 1);
+              }
+            }
+          }
+        });
+        
+        cancelEditBtn.click(); // exit edit mode
+        if (typeof showNotification === 'function') {
+          showNotification('Игры успешно удалены');
+        }
+      } else {
+        alert('Ошибка при удалении игр.');
+      }
+      
+      deleteSelectedBtn.textContent = 'Удалить выбранные';
+    });
+  }
+});
+</script>
+{% endblock %}

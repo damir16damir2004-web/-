@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Панель управления каталогом{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:900px;padding-top:2rem">
+  <h1 style="margin-bottom:0.25rem">Управление каталогом</h1>
+  <p style="color:var(--text-muted);margin-bottom:2rem">Игр в каталоге: <strong id="totalCount">{{ total_games }}</strong></p>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem">
+
+    <!-- Import single game -->
+    <div class="buy-block">
+      <div class="buy-block-header">
+        <span class="buy-block-title">♨ Импорт по App ID</span>
+      </div>
+      <p style="font-size:.85rem;color:var(--text-muted);margin:.5rem 0 1rem">
+        Найдите игру на <a href="https://store.steampowered.com" target="_blank">store.steampowered.com</a>
+        и скопируйте App ID из URL (например, <code>/app/730/</code> → 730).
+      </p>
+      <div style="display:flex;gap:.5rem">
+        <input type="number" id="appidInput" placeholder="730" min="1"
+               style="flex:1;padding:.5rem .75rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg);color:var(--text);font-size:.95rem">
+        <button class="btn btn-primary" id="importBtn" onclick="importSingle()">Импортировать</button>
+      </div>
+      <div id="importResult" style="margin-top:.75rem;min-height:1.5rem;font-size:.875rem"></div>
+    </div>
+
+    <!-- Discover from charts -->
+    <div class="buy-block">
+      <div class="buy-block-header">
+        <span class="buy-block-title">Авто-обновление каталога</span>
+      </div>
+      <p style="font-size:.85rem;color:var(--text-muted);margin:.5rem 0 1rem">
+        Автоматически загружает новые игры из Steam и добавляет их в каталог.
+        Запускается каждую ночь в 3:00 (Celery Beat). Можно запустить вручную:
+      </p>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <select id="categorySelect"
+                style="flex:1;padding:.5rem .75rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg);color:var(--text);font-size:.875rem">
+          <option value="top_sellers">Топ продаж</option>
+          <option value="new_releases">Новинки</option>
+          <option value="specials">Скидки</option>
+        </select>
+        <select id="limitSelect"
+                style="padding:.5rem .75rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg);color:var(--text);font-size:.875rem">
+          <option value="20">20</option>
+          <option value="50" selected>50</option>
+          <option value="100">100</option>
+        </select>
+        <button class="btn btn-primary" id="discoverBtn" onclick="discoverGames()">Запустить</button>
+      </div>
+      <div id="discoverResult" style="margin-top:.75rem;min-height:1.5rem;font-size:.875rem"></div>
+    </div>
+
+  </div>
+
+  <!-- Full SteamSpy catalog import -->
+  <div class="buy-block" style="margin-bottom:2rem">
+    <div class="buy-block-header">
+      <span class="buy-block-title">Полный каталог Steam (SteamSpy)</span>
+      <span class="buy-block-hint">все игры с Steam по числу владельцев</span>
+    </div>
+    <p style="font-size:.85rem;color:var(--text-muted);margin:.5rem 0 1rem">
+      SteamSpy содержит данные по всем играм Steam с числом владельцев.
+      Фильтрация по популярности позволяет импортировать только значимые игры.
+      Каждая страница ≈ 1000 игр. Автозапуск каждое воскресенье в 02:00.
+    </p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+      <label style="font-size:.85rem;white-space:nowrap">Мин. владельцев:</label>
+      <select id="minOwnersSelect"
+              style="padding:.5rem .75rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg);color:var(--text);font-size:.875rem">
+        <option value="1000000">1 000 000+</option>
+        <option value="500000">500 000+</option>
+        <option value="100000" selected>100 000+</option>
+        <option value="50000">50 000+</option>
+        <option value="10000">10 000+</option>
+      </select>
+      <label style="font-size:.85rem;white-space:nowrap">Страниц:</label>
+      <select id="maxPagesSelect"
+              style="padding:.5rem .75rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg);color:var(--text);font-size:.875rem">
+        <option value="1">1 (~1000 игр)</option>
+        <option value="3" selected>3 (~3000 игр)</option>
+        <option value="5">5 (~5000 игр)</option>
+        <option value="10">10 (~10 000 игр)</option>
+      </select>
+      <button class="btn btn-primary" id="steamspyBtn" onclick="steamspyImport()">Запустить импорт</button>
+    </div>
+    <div id="steamspyResult" style="margin-top:.75rem;min-height:1.5rem;font-size:.875rem"></div>
+  </div>
+
+  <!-- Recent games -->
+  <h2 style="margin-bottom:1rem">Последние добавленные</h2>
+  <div id="recentGames">
+    <table style="width:100%;border-collapse:collapse;font-size:.875rem">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border);text-align:left;color:var(--text-muted)">
+          <th style="padding:.5rem .75rem">ID</th>
+          <th style="padding:.5rem .75rem">Название</th>
+          <th style="padding:.5rem .75rem">App ID</th>
+          <th style="padding:.5rem .75rem">Добавлена</th>
+          <th style="padding:.5rem .75rem"></th>
+        </tr>
+      </thead>
+      <tbody id="gamesTableBody">
+        {% for game in recent_games %}
+        <tr style="border-bottom:1px solid var(--border)" data-id="{{ game.pk }}">
+          <td style="padding:.5rem .75rem;color:var(--text-muted)">{{ game.pk }}</td>
+          <td style="padding:.5rem .75rem"><strong>{{ game.name }}</strong></td>
+          <td style="padding:.5rem .75rem;font-family:monospace">{{ game.steam_appid|default:"—" }}</td>
+          <td style="padding:.5rem .75rem;color:var(--text-muted)">{{ game.created_at|date:"d.m.Y H:i" }}</td>
+          <td style="padding:.5rem .75rem">
+            <a href="/catalog/{{ game.slug }}/" class="btn btn-sm btn-ghost" target="_blank">Открыть</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" style="padding:1rem;text-align:center;color:var(--text-muted)">Нет игр</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function getCsrf() {
+  return document.cookie.split(';').map(c => c.trim())
+    .find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+}
+
+function setResult(elId, html, isError) {
+  var el = document.getElementById(elId);
+  el.innerHTML = '<span style="color:' + (isError ? 'var(--danger,#e74c3c)' : 'var(--success,#27ae60)') + '">' + html + '</span>';
+}
+
+function prependRow(game) {
+  var tbody = document.getElementById('gamesTableBody');
+  var row = document.createElement('tr');
+  row.setAttribute('data-id', game.id);
+  row.style.borderBottom = '1px solid var(--border)';
+  row.innerHTML =
+    '<td style="padding:.5rem .75rem;color:var(--text-muted)">' + game.id + '</td>' +
+    '<td style="padding:.5rem .75rem"><strong>' + game.name + '</strong></td>' +
+    '<td style="padding:.5rem .75rem;font-family:monospace">' + (game.appid || '—') + '</td>' +
+    '<td style="padding:.5rem .75rem;color:var(--text-muted)">только что</td>' +
+    '<td style="padding:.5rem .75rem"><a href="/catalog/' + game.slug + '/" class="btn btn-sm btn-ghost" target="_blank">Открыть</a></td>';
+  tbody.insertBefore(row, tbody.firstChild);
+  var total = document.getElementById('totalCount');
+  total.textContent = parseInt(total.textContent || '0') + 1;
+}
+
+function importSingle() {
+  var appid = document.getElementById('appidInput').value.trim();
+  if (!appid) { setResult('importResult', 'Введите App ID', true); return; }
+  var btn = document.getElementById('importBtn');
+  btn.disabled = true;
+  btn.textContent = 'Загрузка...';
+  setResult('importResult', 'Импортируем игру...', false);
+
+  fetch('/catalog/admin-panel/import/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+    body: JSON.stringify({ appid: parseInt(appid) })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      setResult('importResult', '✓ Добавлена: ' + data.name, false);
+      prependRow({ id: data.id, name: data.name, slug: data.slug });
+      document.getElementById('appidInput').value = '';
+    } else {
+      setResult('importResult', '✗ ' + (data.error || 'Ошибка'), true);
+    }
+  })
+  .catch(() => setResult('importResult', '✗ Сетевая ошибка', true))
+  .finally(() => { btn.disabled = false; btn.textContent = 'Импортировать'; });
+}
+
+function discoverGames() {
+  var category = document.getElementById('categorySelect').value;
+  var limit = parseInt(document.getElementById('limitSelect').value);
+  var btn = document.getElementById('discoverBtn');
+  btn.disabled = true;
+  btn.textContent = 'Загрузка...';
+  var labels = { top_sellers: 'топ продаж', new_releases: 'новинки', specials: 'скидки' };
+  setResult('discoverResult', 'Загружаем ' + labels[category] + '... (может занять до минуты)', false);
+
+  fetch('/catalog/admin-panel/discover/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+    body: JSON.stringify({ category: category, limit: limit })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      var msg = '✓ В чарте: ' + data.discovered + ' игр, новых: ' + data.new + ', импортировано: ' + data.imported;
+      setResult('discoverResult', msg, false);
+      if (data.imported > 0) {
+        var total = document.getElementById('totalCount');
+        total.textContent = parseInt(total.textContent || '0') + data.imported;
+        setTimeout(() => location.reload(), 2000);
+      }
+    } else {
+      setResult('discoverResult', '✗ ' + (data.error || 'Ошибка'), true);
+    }
+  })
+  .catch(() => setResult('discoverResult', '✗ Сетевая ошибка', true))
+  .finally(() => { btn.disabled = false; btn.textContent = 'Запустить'; });
+}
+
+function steamspyImport() {
+  var minOwners = parseInt(document.getElementById('minOwnersSelect').value);
+  var maxPages = parseInt(document.getElementById('maxPagesSelect').value);
+  var btn = document.getElementById('steamspyBtn');
+  btn.disabled = true;
+  btn.textContent = 'Загрузка...';
+  setResult('steamspyResult', 'Загружаем данные SteamSpy... Это может занять несколько минут.', false);
+
+  fetch('/catalog/admin-panel/steamspy/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+    body: JSON.stringify({ min_owners: minOwners, max_pages: maxPages })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      var msg = '✓ В SteamSpy: ' + data.total + ' игр, новых: ' + data.new + ', импортировано: ' + data.imported;
+      setResult('steamspyResult', msg, false);
+      if (data.imported > 0) {
+        var total = document.getElementById('totalCount');
+        total.textContent = parseInt(total.textContent || '0') + data.imported;
+        setTimeout(() => location.reload(), 2000);
+      }
+    } else {
+      setResult('steamspyResult', '✗ ' + (data.error || 'Ошибка'), true);
+    }
+  })
+  .catch(() => setResult('steamspyResult', '✗ Сетевая ошибка', true))
+  .finally(() => { btn.disabled = false; btn.textContent = 'Запустить импорт'; });
+}
+
+document.getElementById('appidInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') importSingle();
+});
+</script>
+{% endblock %}

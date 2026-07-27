@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Регистрация{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">🎮</div>
+    <h1>Создать аккаунт</h1>
+    <p class="auth-subtitle">Присоединяйтесь к GameHub</p>
+
+    <form method="POST" class="auth-form">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="form-group">
+        <label>{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}
+        <div class="field-error">{{ field.errors.0 }}</div>
+        {% endif %}
+        {% if field.help_text %}
+        <small class="field-hint">{{ field.help_text }}</small>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary w-full">Зарегистрироваться</button>
+    </form>
+
+    <div class="divider"><span>или</span></div>
+
+    <a href="/accounts/steam/" class="btn btn-steam w-full">
+      <img src="/static/img/icons8-steam-48.png" alt="Steam" style="width: 20px; height: 20px; margin-right: 10px;">
+      Войти через Steam
+    </a>
+
+    <p class="auth-footer">
+      Уже есть аккаунт? <a href="/accounts/login/">Войти</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

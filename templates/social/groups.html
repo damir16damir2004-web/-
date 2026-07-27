@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Группы{% endblock %}
+
+{% block content %}
+<div class="container groups-page">
+  <div class="page-header">
+    <h1>👥 Группы</h1>
+    <a href="/social/groups/create/" class="btn btn-primary">+ Создать группу</a>
+  </div>
+
+  {% if my_groups %}
+  <div class="groups-section">
+    <h2>Мои группы</h2>
+    <div class="groups-grid">
+      {% for group in my_groups %}
+      <a href="/social/group/{{ group.slug }}/" class="group-card">
+        {% if group.avatar %}
+        <img src="{{ group.avatar.url }}" alt="" class="group-avatar">
+        {% else %}
+        <div class="group-avatar-default">{{ group.name|first|upper }}</div>
+        {% endif %}
+        <div class="group-info">
+          <h3>{{ group.name }}</h3>
+          <span>{{ group.members.count }} участников</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if all_groups %}
+  <div class="groups-section">
+    <h2>Другие группы</h2>
+    <div class="groups-grid">
+      {% for group in all_groups %}
+      <div class="group-card">
+        {% if group.avatar %}
+        <img src="{{ group.avatar.url }}" alt="" class="group-avatar">
+        {% else %}
+        <div class="group-avatar-default">{{ group.name|first|upper }}</div>
+        {% endif %}
+        <div class="group-info">
+          <a href="/social/group/{{ group.slug }}/"><h3>{{ group.name }}</h3></a>
+          {% if group.description %}<p>{{ group.description|truncatechars:80 }}</p>{% endif %}
+          <span>{{ group.members.count }} участников</span>
+          <button class="btn btn-sm btn-primary" onclick="joinGroup('{{ group.slug }}', this)">
+            Вступить
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if not my_groups and not all_groups %}
+  <div class="empty-state">
+    <div class="empty-icon">👥</div>
+    <h2>Групп ещё нет</h2>
+    <p>Создайте первую группу!</p>
+    <a href="/social/groups/create/" class="btn btn-primary">Создать группу</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function joinGroup(slug, btn) {
+  fetch(`/social/group/${slug}/join/`, {
+    method: 'POST', headers: {'X-CSRFToken': getCsrf()}
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.ok) { btn.textContent = '✓ Вступили'; btn.disabled = true; location.reload(); }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{
+  "name": "GameHub",
+  "short_name": "GameHub",
+  "description": "Агрегатор цифровых товаров",
+  "start_url": "/catalog/",
+  "display": "standalone",
+  "background_color": "#11141d",
+  "theme_color": "#11141d",
+  "icons": [
+    {
+      "src": "/static/img/pwa/GHiq196.jpg",
+      "sizes": "196x196",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "/static/img/pwa/GHiq512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }}{% endblock %}
+
+{% block content %}
+<div id="messages-js-container" class="messages-container"></div>
+<div class="container group-page">
+  <div class="group-header">
+    {% if group.avatar %}
+    <img src="{{ group.avatar.url }}" alt="" class="group-avatar-lg">
+    {% else %}
+    <div class="group-avatar-lg group-avatar-default">{{ group.name|first|upper }}</div>
+    {% endif %}
+    <div class="group-header-info">
+      <h1>{{ group.name }}</h1>
+      {% if group.description %}<p>{{ group.description }}</p>{% endif %}
+      <div class="group-meta">
+        <span>👤 Создатель: <a href="/accounts/profile/{{ group.creator.pk }}/">{{ group.creator.username }}</a></span>
+        <span>👥 {{ group.members.count }} участников</span>
+        <span>📅 {{ group.created_at|date:"d.m.Y" }}</span>
+      </div>
+      {% if group.creator == request.user %}
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-danger btn-sm" onclick="deleteGroup('{{ group.slug }}')">Удалить группу</button>
+      </div>
+      {% elif is_member %}
+      <button class="btn btn-danger btn-sm" onclick="leaveGroup('{{ group.slug }}')">Покинуть группу</button>
+      {% else %}
+      <button class="btn btn-primary" onclick="joinGroup('{{ group.slug }}')">Вступить</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="group-content">
+    <!-- Members list preview -->
+    <div class="group-members-bar" style="cursor: pointer;" onclick="showTab('members')">
+      {% for member in group.members.all|slice:":12" %}
+      <a href="javascript:void(0)" onclick="event.preventDefault();" title="{{ member.username }}">
+        <img src="{{ member.get_avatar_url }}" alt="" class="avatar-xs">
+      </a>
+      {% endfor %}
+      {% if group.members.count > 12 %}
+      <span class="text-muted">+{{ group.members.count|add:"-12" }}</span>
+      {% endif %}
+    </div>
+
+    <div class="group-tabs">
+      <button class="tab-btn active" onclick="showTab('chat')">💬 Чат</button>
+      <button class="tab-btn" onclick="showTab('members')">👥 Участники</button>
+      <button class="tab-btn" onclick="showTab('wishlist')">♥ Вишлист группы</button>
+    </div>
+
+    <!-- Members Full List Tab -->
+    <div class="tab-content hidden" id="tab-members">
+      <h3>Участники группы ({{ group.members.count }})</h3>
+      <div class="members-list" style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+        {% for member in group.members.all %}
+        <div class="member-item" style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <a href="/accounts/profile/{{ member.pk }}/">
+              <img src="{{ member.get_avatar_url }}" alt="" class="avatar-xs" style="width: 32px; height: 32px;">
+            </a>
+            <div>
+              <a href="/accounts/profile/{{ member.pk }}/" style="color: var(--text-color); text-decoration: none; font-weight: 500;">{{ member.username }}</a>
+              {% if member == group.creator %}
+              <span class="badge" style="background: var(--primary); color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; margin-left: 5px;">Создатель</span>
+              {% endif %}
+            </div>
+          </div>
+          {% if group.creator == request.user and member != group.creator %}
+          <button class="btn btn-outline btn-sm text-danger" onclick="kickMember('{{ group.slug }}', {{ member.id }})">Исключить</button>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="tab-content" id="tab-chat">
+      {% if is_member %}
+      <div class="chat-container">
+        <div class="chat-messages" id="chatMessages">
+          {% regroup chat_messages by timestamp.date as messages_by_day %}
+          {% for day in messages_by_day %}
+            <div class="chat-date-separator" data-date="{{ day.grouper|date:'Y-m-d' }}">
+              <span>{{ day.grouper|date:"d.m.Y" }}</span>
+            </div>
+            {% for msg in day.list %}
+            <div class="chat-msg {% if msg.user == request.user %}own{% endif %}" id="msg-{{ msg.id }}">
+              <img src="{{ msg.user.get_avatar_url }}" alt="" class="avatar-xs">
+              <div class="chat-bubble">
+                <span class="chat-author">{{ msg.user.username }}</span>
+                <p>{{ msg.content }}</p>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+                  <span class="chat-time">{{ msg.timestamp|date:"H:i" }}</span>
+                  {% if msg.user == request.user or group.creator == request.user %}
+                  <button onclick="deleteMessage({{ msg.id }})" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: .7rem; padding: 0; margin-left: 8px; transition: color 0.2s;" onmouseover="this.style.color='#ff4d4f'" onmouseout="this.style.color='var(--text-muted)'" title="Удалить сообщение">Удалить</button>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          {% endfor %}
+        </div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" class="form-input" placeholder="Сообщение..." maxlength="500">
+          <button class="btn btn-primary" onclick="sendMessage()">Отправить</button>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <p>Вступите в группу, чтобы участвовать в чате</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Group wishlist -->
+    <div class="tab-content hidden" id="tab-wishlist">
+      <h3>Что хотят участники</h3>
+      {% if member_wishes %}
+      <div class="wish-list">
+        {% for item in member_wishes %}
+        <div class="wish-item">
+          {% if item.game.header_image %}
+          <img src="{{ item.game.header_image }}" alt="" class="wish-img">
+          {% endif %}
+          <div class="wish-info">
+            <a href="/catalog/{{ item.game.slug }}/" class="wish-title">{{ item.game.name }}</a>
+            <span class="wish-user">
+              <img src="{{ item.user.get_avatar_url }}" alt="" class="avatar-xs">
+              {{ item.user.username }}
+            </span>
+            {% with p=item.game.get_min_price %}
+            {% if p %}
+            <span class="wish-price">{{ p|floatformat:0 }} ₽</span>
+            <a href="/catalog/{{ item.game.slug }}/" class="btn btn-sm btn-outline">Подарить →</a>
+            {% endif %}
+            {% endwith %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted">Участники ещё не добавили игры в вишлист</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const GROUP_SLUG = '{{ group.slug }}';
+const IS_MEMBER = {% if is_member %}true{% else %}false{% endif %};
+const CURRENT_USER_NAME = '{{ request.user.username }}';
+const GROUP_CREATOR_USERNAME = '{{ group.creator.username }}';
+</script>
+<script src="/static/js/chat.js?v=2"></script>
+<script>
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.remove('hidden');
+  event.target.classList.add('active');
+}
+
+function joinGroup(slug) {
+  fetch(`/social/group/${slug}/join/`, {method:'POST', headers:{'X-CSRFToken':getCsrf()}})
+    .then(r=>r.json()).then(d=>{ if(d.ok) location.reload(); });
+}
+
+function leaveGroup(slug) {
+  if (!confirm('Покинуть группу?')) return;
+  fetch(`/social/group/${slug}/leave/`, {method:'POST', headers:{'X-CSRFToken':getCsrf()}})
+    .then(r=>r.json()).then(d=>{ if(d.ok) location.reload(); });
+}
+
+function kickMember(slug, userId) {
+  if (!confirm('Исключить этого пользователя из группы?')) return;
+  fetch(`/social/group/${slug}/kick/${userId}/`, {method:'POST', headers:{'X-CSRFToken':getCsrf()}})
+    .then(r=>r.json()).then(d=>{ 
+      if(d.ok) location.reload(); 
+      else alert(d.error || 'Ошибка исключения');
+    });
+}
+
+function deleteGroup(slug) {
+  if (!confirm('Вы уверены, что хотите навсегда удалить эту группу? Это действие нельзя отменить.')) return;
+  fetch(`/social/group/${slug}/delete/`, {method:'POST', headers:{'X-CSRFToken':getCsrf()}})
+    .then(r=>r.json()).then(d=>{ 
+      if(d.ok) window.location.href = '/social/groups/'; 
+      else alert(d.error || 'Ошибка удаления группы');
+    });
+}
+
+function deleteMessage(id) {
+  if (!confirm('Удалить сообщение?')) return;
+  fetch(`/social/messages/${id}/delete/`, {method:'POST', headers:{'X-CSRFToken':getCsrf()}})
+    .then(r=>r.json()).then(d=>{ 
+      if(d.ok) {
+        const msgEl = document.getElementById('msg-' + id);
+        if(msgEl) msgEl.remove();
+      } else {
+        alert(d.error || 'Ошибка удаления');
+      }
+    });
+}
+
+function showMessage(text, type='info') {
+  const container = document.getElementById('messages-js-container');
+  if (!container) return;
+  const msg = document.createElement('div');
+  msg.className = `message message-${type}`;
+  msg.innerHTML = `${text} <button onclick="this.parentElement.remove()" class="msg-close">×</button>`;
+  container.appendChild(msg);
+  setTimeout(() => msg.remove(), 5000);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Достижения{% endblock %}
+
+{% block content %}
+<div class="container achievements-page">
+  <div class="page-header">
+    <h1>🏆 Достижения</h1>
+    <div class="ach-progress-bar">
+      <div class="ach-progress-fill" style="width: {% widthratio unlocked_count total 100 %}%"></div>
+    </div>
+    <p>{{ unlocked_count }} / {{ total }} получено</p>
+  </div>
+
+  <div class="achievements-grid">
+    {% for item in items %}
+    <div class="ach-card {% if item.unlocked %}unlocked{% else %}locked{% endif %}">
+      <div class="ach-icon-wrap">
+        <span class="ach-icon">{{ item.achievement.icon }}</span>
+        {% if not item.unlocked %}<div class="ach-lock">🔒</div>{% endif %}
+      </div>
+      <div class="ach-details">
+        <h3 class="ach-name">{{ item.achievement.name }}</h3>
+        <p class="ach-desc">{{ item.achievement.description }}</p>
+        {% if item.unlocked and item.unlocked_at %}
+        <span class="ach-date">Получено {{ item.unlocked_at|date:"d.m.Y" }}</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

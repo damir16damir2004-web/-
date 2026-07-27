@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Лента активности{% endblock %}
+
+{% block content %}
+<div class="container feed-page">
+  <h1>📰 Лента активности</h1>
+
+  {% if activities %}
+  <div class="activity-feed">
+    {% for act in activities %}
+    <div class="activity-item">
+      <img src="{{ act.user.get_avatar_url }}" alt="" class="avatar-sm">
+      <div class="activity-body">
+        <div class="activity-text">
+          <a href="/accounts/profile/{{ act.user.pk }}/" class="activity-user">{{ act.user.username }}</a>
+          {% if act.action == 'wishlist_add' %}
+          добавил <a href="{{ act.target_url }}">{{ act.target }}</a> в вишлист
+          {% elif act.action == 'mark_owned' %}
+          отметил <a href="{{ act.target_url }}">{{ act.target }}</a> как купленную
+          {% elif act.action == 'friend_add' %}
+          добавил <a href="{{ act.target_url }}">{{ act.target }}</a> в друзья
+          {% elif act.action == 'achievement' %}
+          получил достижение <strong>{{ act.target }}</strong>
+          {% elif act.action == 'group_join' %}
+          вступил в группу <a href="{{ act.target_url }}">{{ act.target }}</a>
+          {% elif act.action == 'group_create' %}
+          создал группу <a href="{{ act.target_url }}">{{ act.target }}</a>
+          {% else %}
+          {{ act.get_action_display }}: {{ act.target }}
+          {% endif %}
+        </div>
+        <span class="activity-time">{{ act.created_at|timesince }} назад</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">📰</div>
+    <h2>Лента пуста</h2>
+    <p>Добавляйте друзей, чтобы видеть их активность</p>
+    <a href="/social/friends/" class="btn btn-primary">Найти друзей</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

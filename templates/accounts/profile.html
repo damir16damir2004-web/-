@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}{{ profile_user.username }}{% endblock %}
+
+{% block content %}
+<div class="container profile-page">
+  <div class="profile-header">
+    <img src="{{ profile_user.get_avatar_url }}" alt="" class="profile-avatar">
+    <div class="profile-info">
+      <h1>
+        {{ profile_user.username }}
+        {% if profile_user.is_online %}
+        <span class="status-indicator online" title="{% if profile_user.steam_id %}В сети (на сайте или в Steam){% else %}В сети{% endif %}"></span>
+        {% else %}
+        <span class="status-indicator offline" title="Не в сети"></span>
+        {% endif %}
+      </h1>
+
+      {% if profile_user.steam_id %}
+      <div class="steam-status-detail" style="font-size: 0.85rem; margin-top: -4px; margin-bottom: 10px;">
+        {% with steam=profile_user.steam_status_detail %}
+          {% if steam %}
+            <span style="color: var(--text-muted);">Steam: </span>
+            {% if steam.game %}
+              <span style="color: #90ba3c; font-weight: bold;">в игре {{ steam.game }}</span>
+            {% else %}
+              <span style="color: {% if steam.is_online %}#57cbde{% else %}var(--text-muted){% endif %};">
+                {{ steam.state_text }}
+              </span>
+            {% endif %}
+          {% endif %}
+        {% endwith %}
+      </div>
+      {% endif %}
+
+      {% if profile_user.bio %}<p class="profile-bio">{{ profile_user.bio }}</p>{% endif %}
+      <div class="profile-stats">
+        <span>📚 {{ library_count }} игр в библиотеке</span>
+        <span>♥ {{ wishlist_count }} в вишлисте</span>
+        <span>🏆 {{ achievements.count }} достижений</span>
+        {% if profile_user.steam_id %}
+        <span style="display: inline-flex; align-items: center; gap: 4px;"><img src="/static/img/iqonsP/icons8-steam-32.png" alt="Steam" style="width: 16px; height: 16px; filter: brightness(0) invert(1);"> Steam привязан</span>
+        {% endif %}
+      </div>
+
+      <div class="profile-actions">
+        {% if is_own %}
+        {% if not profile_user.email %}
+        <div class="alert alert-warning" style="margin-bottom: 15px; padding: 10px; background-color: #fff3cd; color: #856404; border-radius: 4px; border: 1px solid #ffeeba;">
+          ⚠️ Ваш email не указан! Вы не будете получать уведомления о скидках из вишлиста. <a href="#" onclick="document.getElementById('editModal').style.display='flex'; return false;" style="color: #533f03; font-weight: bold; text-decoration: underline;">Указать email</a>
+        </div>
+        {% endif %}
+        <button onclick="document.getElementById('editModal').style.display='flex'" class="btn btn-outline">
+          ✏️ Редактировать
+        </button>
+        {% if profile_user.steam_id %}
+        <a href="/accounts/steam/sync/" class="btn btn-steam-sm" style="display: inline-flex; align-items: center; gap: 6px;"><img src="/static/img/iqonsP/icons8-steam-32.png" alt="Steam" style="width: 16px; height: 16px; filter: brightness(0) invert(1);"> Синхр. Steam</a>
+        {% else %}
+        <a href="/accounts/steam/" class="btn btn-outline">Привязать Steam</a>
+        {% endif %}
+        {% else %}
+        {% if not friendship %}
+        <button class="btn btn-primary" onclick="sendFriendRequest({{ profile_user.pk }})">
+          + Добавить в друзья
+        </button>
+        {% elif friendship.status == 'pending' %}
+        <span class="btn btn-ghost disabled">⏳ Запрос отправлен</span>
+        {% elif friendship.status == 'accepted' %}
+        <span class="btn btn-success disabled">✓ Друзья</span>
+        {% endif %}
+        <a href="/user/{{ profile_user.pk }}/wishlist/" class="btn btn-outline">♥ Вишлист</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="profile-content">
+    <div class="profile-section">
+      <h2>Игры пользователя</h2>
+      <div class="games-row">
+        {% for item in library %}
+        <a href="/catalog/{{ item.game.slug }}/" class="mini-game-card">
+          {% if item.game.header_image %}
+          <img src="{{ item.game.header_image }}" alt="{{ item.game.name }}">
+          {% endif %}
+          <span>{{ item.game.name }}</span>
+        </a>
+        {% empty %}
+        <p class="text-muted">Библиотека пуста</p>
+        {% endfor %}
+      </div>
+      <a href="{% url 'accounts:user_games' profile_user.pk %}" class="show-more">Показать все →</a>
+    </div>
+
+    <div class="profile-section">
+      <h2>Вишлист</h2>
+      <div class="games-row">
+        {% for item in wishlist %}
+        <a href="/catalog/{{ item.game.slug }}/" class="mini-game-card">
+          {% if item.game.header_image %}
+          <img src="{{ item.game.header_image }}" alt="{{ item.game.name }}">
+          {% endif %}
+          <span>{{ item.game.name }}</span>
+        </a>
+        {% empty %}
+        <p class="text-muted">Вишлист пуст</p>
+        {% endfor %}
+      </div>
+      <a href="/accounts/wishlist/" class="show-more">Показать все →</a>
+    </div>
+
+    <div class="profile-section">
+      <h2>Достижения <span class="ach-count">{{ achievements.count }}/20</span></h2>
+      <div class="achievements-mini-grid">
+        {% for ua in achievements %}
+        <div class="ach-badge unlocked" title="{{ ua.achievement.name }}: {{ ua.achievement.description }}">
+          <span class="ach-icon">{{ ua.achievement.icon }}</span>
+          <span class="ach-name">{{ ua.achievement.name }}</span>
+        </div>
+        {% empty %}
+        <p class="text-muted">Достижений пока нет</p>
+        {% endfor %}
+      </div>
+      <a href="/achievements/" class="show-more">Все достижения →</a>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+{% if is_own %}
+<div class="modal" id="editModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-content">
+    <h2>Редактировать профиль</h2>
+    <form method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="form-group">
+        <label>{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="field-error">{{ field.errors.0 }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+        <button type="button" onclick="document.getElementById('editModal').style.display='none'" class="btn btn-ghost">Отмена</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function sendFriendRequest(userId) {
+  fetch(`/social/friends/request/${userId}/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': getCsrf()},
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      document.querySelector('.btn-primary').outerHTML =
+        '<span class="btn btn-ghost disabled">⏳ Запрос отправлен</span>';
+    }
+  });
+}
+</script>
+{% endblock %}
